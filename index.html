@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Patient Screening Reminder Tool</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#f0f4f8;color:#1a202c;min-height:100vh}
+
+header{background:#1a56db;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:10px}
+header h1{font-size:1.05rem;font-weight:700}
+header p{font-size:.75rem;opacity:.82}
+.hbadge{background:rgba(255,255,255,.2);border-radius:20px;padding:2px 10px;font-size:.7rem;font-weight:700;margin-left:auto}
+
+/* PACT BAR */
+.pact-bar{background:#0f3a8a;display:flex;align-items:center;padding:8px 14px;gap:6px;flex-wrap:wrap;min-height:50px}
+.pact-bar-label{color:rgba(255,255,255,.6);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.pact-btn{padding:5px 15px;border-radius:20px;border:2px solid rgba(255,255,255,.25);font-size:.78rem;font-weight:700;cursor:pointer;transition:all .15s;white-space:nowrap;color:rgba(255,255,255,.75);background:rgba(255,255,255,.1)}
+.pact-btn:hover{background:rgba(255,255,255,.2);color:#fff}
+.pact-btn.active{color:#fff;border-color:transparent}
+/* pact colors applied via JS inline style for active */
+.pact-bar-actions{margin-left:auto;display:flex;gap:6px}
+.pact-edit-btn{background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3);color:rgba(255,255,255,.8);padding:5px 11px;border-radius:6px;font-size:.71rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.pact-edit-btn:hover{background:rgba(255,255,255,.22)}
+
+/* PACT COLORS for tabs/banners — defined as CSS vars per index */
+/* handled via JS className + lookup table */
+
+/* TIME SLOT BAR */
+.time-bar{background:#e8eef8;border-bottom:2px solid #cbd5e0;display:flex;align-items:center;padding:0 10px;overflow-x:auto;gap:2px;min-height:34px}
+.time-bar::-webkit-scrollbar{height:3px}.time-bar::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:2px}
+.tslot{padding:4px 10px;border-radius:6px 6px 0 0;cursor:pointer;font-size:.71rem;font-weight:700;color:#718096;white-space:nowrap;border:1.5px solid transparent;border-bottom:none;background:none;position:relative;top:2px;transition:all .15s}
+.tslot:hover{background:#fff;color:#2d3748}
+.tslot.active{background:#fff;border-color:#cbd5e0;color:#1a56db}
+.tslot.filled::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#48bb78;margin-left:4px;vertical-align:middle}
+
+/* PATIENT TAB BAR */
+.tab-bar{display:flex;align-items:center;padding:0 10px;overflow-x:auto;gap:2px;min-height:36px;border-bottom:2px solid #e2e8f0;background:#f7fafc}
+.tab-bar::-webkit-scrollbar{height:3px}.tab-bar::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12);border-radius:2px}
+.tab{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:7px 7px 0 0;cursor:pointer;font-size:.74rem;font-weight:600;color:#718096;white-space:nowrap;border:1.5px solid transparent;border-bottom:none;position:relative;top:2px;transition:all .15s}
+.tab:hover{color:#2d3748;background:rgba(0,0,0,.05)}
+.tab.active{background:#fff}
+.close-tab{opacity:.45;font-size:.75rem;border:none;background:none;color:inherit;cursor:pointer;padding:0 1px;line-height:1}
+.close-tab:hover{opacity:1}
+.tab-add{padding:4px 9px;cursor:pointer;color:#a0aec0;font-size:1rem;border:none;background:none;font-weight:700;border-radius:5px}
+.tab-add:hover{color:#4a5568;background:rgba(0,0,0,.07)}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:12px;padding:22px;width:100%;max-width:440px;box-shadow:0 8px 32px rgba(0,0,0,.2);max-height:90vh;overflow-y:auto}
+.modal h2{font-size:.95rem;font-weight:800;margin-bottom:3px}
+.modal p{font-size:.78rem;color:#718096;margin-bottom:14px}
+.mf{margin-bottom:9px;display:flex;align-items:center;gap:8px}
+.mf label{font-size:.78rem;font-weight:600;color:#4a5568;min-width:80px}
+.mf input{flex:1;padding:7px 9px;border:1.5px solid #cbd5e0;border-radius:6px;font-size:.84rem}
+.mf input:focus{outline:none;border-color:#1a56db}
+.mf .remove-pact{background:none;border:none;color:#fc8181;cursor:pointer;font-size:1rem;padding:2px 4px;border-radius:4px}
+.mf .remove-pact:hover{background:#fff5f5}
+.modal-actions{display:flex;gap:8px;margin-top:14px}
+.modal .btn{background:#1a56db;color:#fff;border:none;padding:8px 18px;border-radius:7px;font-size:.83rem;font-weight:700;cursor:pointer;flex:1}
+.modal .btn-ghost{background:#fff;color:#4a5568;border:1.5px solid #cbd5e0;padding:8px 14px;border-radius:7px;font-size:.83rem;font-weight:600;cursor:pointer}
+.add-team-link{display:inline-block;font-size:.8rem;color:#1a56db;font-weight:600;cursor:pointer;margin-top:10px;text-decoration:underline}
+
+/* CONTAINER */
+.container{max-width:940px;margin:0 auto;padding:15px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1);margin-bottom:12px;overflow:hidden}
+.card-header{background:#f7fafc;border-bottom:1px solid #e2e8f0;padding:9px 14px;font-weight:700;font-size:.85rem;display:flex;align-items:center;gap:7px;color:#2d3748;cursor:pointer;user-select:none}
+.tog{margin-left:auto;font-size:.7rem;color:#a0aec0}
+.card-body{padding:12px 14px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid.three{grid-template-columns:1fr 1fr 1fr}
+.fl{display:block;font-size:.7rem;font-weight:700;color:#4a5568;margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em}
+input[type=text],input[type=date],input[type=number],select,textarea{width:100%;padding:7px 9px;border:1.5px solid #cbd5e0;border-radius:6px;font-size:.83rem;color:#2d3748;background:#fff;font-family:inherit}
+textarea{resize:vertical;min-height:64px;line-height:1.5}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#1a56db}
+.cb-group{display:flex;flex-wrap:wrap;gap:5px}
+.cb-group label{display:flex;align-items:center;gap:5px;font-weight:500;color:#2d3748;background:#f7fafc;border:1.5px solid #e2e8f0;border-radius:6px;padding:4px 9px;cursor:pointer;font-size:.77rem}
+.cb-group label:hover{border-color:#1a56db;background:#ebf4ff}
+.cb-group input[type=checkbox]{width:auto;accent-color:#1a56db}
+.btn{background:#1a56db;color:#fff;border:none;padding:8px 20px;border-radius:7px;font-size:.84rem;font-weight:700;cursor:pointer}
+.btn:hover{background:#1641a0}
+.btn-ghost{background:#fff;color:#4a5568;border:1.5px solid #cbd5e0;padding:7px 13px;border-radius:7px;font-size:.79rem;font-weight:600;cursor:pointer}
+.btn-ghost:hover{border-color:#a0aec0}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+
+.nurse-notes-box{background:#fffbeb;border:1.5px solid #f6d860;border-radius:9px;padding:10px 13px;margin-bottom:11px}
+.nurse-notes-box .nnl{font-size:.69rem;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:5px}
+.nurse-notes-box textarea{border-color:#f6d860}
+.nurse-notes-box textarea:focus{border-color:#d97706}
+
+/* RESULTS */
+#results{display:none}
+.pt-banner{color:#fff;padding:11px 15px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pt-banner .name{font-size:.98rem;font-weight:800}
+.pt-banner .meta{font-size:.73rem;opacity:.88;margin-top:2px}
+.pt-banner-acts{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
+.pt-banner-acts button{background:rgba(255,255,255,.18);color:#fff;border:1.5px solid rgba(255,255,255,.5);padding:4px 10px;border-radius:6px;font-size:.71rem;font-weight:700;cursor:pointer}
+.pt-banner-acts button:hover{background:rgba(255,255,255,.3)}
+
+.sum-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.sum-box{flex:1;min-width:82px;border-radius:8px;padding:8px 10px;text-align:center}
+.sum-box .n{font-size:1.4rem;font-weight:900;line-height:1}
+.sum-box .l{font-size:.63rem;font-weight:700;margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
+.s-red{background:#fff5f5;color:#c53030}.s-orange{background:#fffbeb;color:#b45309}
+.s-green{background:#f0fff4;color:#276749}.s-gray{background:#f7fafc;color:#718096}
+.sec-label{font-size:.67rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a0aec0;margin:12px 0 5px;padding-left:2px}
+
+.ri{border-radius:8px;margin-bottom:6px;border:1.5px solid transparent;overflow:hidden}
+.ri.overdue{border-color:#fc8181}.ri.due{border-color:#f6d860}.ri.ok{border-color:#68d391}.ri.na{border-color:#e2e8f0;opacity:.6}
+.ri-main{display:flex;align-items:flex-start;gap:9px;padding:8px 11px}
+.ri.overdue .ri-main{background:#fff5f5}.ri.due .ri-main{background:#fffbeb}.ri.ok .ri-main{background:#f0fff4}.ri.na .ri-main{background:#f7fafc}
+.ri-icon{font-size:1rem;padding-top:1px;min-width:17px}
+.ri-body{flex:1;min-width:0}
+.ri-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ri-name{font-weight:700;font-size:.83rem}
+.tag{display:inline-block;font-size:.61rem;font-weight:800;border-radius:4px;padding:1px 7px;letter-spacing:.03em}
+.tag-overdue{background:#fed7d7;color:#c53030}.tag-due{background:#fef3c7;color:#92400e}
+.tag-ok{background:#c6f6d5;color:#276749}.tag-na{background:#e2e8f0;color:#718096}
+.ri-detail{font-size:.74rem;color:#718096;margin-top:2px;line-height:1.45}
+.ri-acts{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+.ra{font-size:.7rem;padding:3px 9px;border-radius:5px;border:1.5px solid;background:#fff;cursor:pointer;font-weight:700}
+.ra.done{border-color:#48bb78;color:#276749}.ra.order{border-color:#1a56db;color:#1a56db}.ra.skip{border-color:#a0aec0;color:#718096}
+.ra:hover{opacity:.75}
+.ri-guide-btn{font-size:.63rem;padding:2px 7px;border-radius:4px;border:1.5px solid #bee3f8;background:#ebf8ff;color:#2b6cb0;cursor:pointer;font-weight:700}
+.ri-guide-btn:hover{background:#bee3f8}
+.ri-guideline{display:none;background:#ebf8ff;border-top:1px solid #bee3f8;padding:8px 11px;font-size:.73rem;color:#2c5282;line-height:1.55}
+.ri-guideline strong{display:block;margin-bottom:2px;font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:#1a365d}
+.ri-note-row{background:#fffff0;border-top:1px solid #f6e05e;padding:6px 11px;display:none}
+.ri-note-row textarea{min-height:38px;font-size:.74rem;border-color:#f6e05e}
+
+.info-note{background:#ebf4ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:8px 11px;font-size:.75rem;color:#1e40af;margin-bottom:10px;line-height:1.5}
+.result-nurse-notes{background:#fffbeb;border:1.5px solid #f6d860;border-radius:9px;padding:10px 13px;margin-bottom:10px}
+.result-nurse-notes .lbl{font-size:.69rem;font-weight:800;color:#92400e;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.result-nurse-notes .content{font-size:.81rem;color:#744210;white-space:pre-wrap;line-height:1.5}
+
+/* SETTINGS */
+.settings-panel{display:none;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.12);margin-bottom:12px;overflow:hidden}
+.settings-panel.open{display:block}
+.sp-header{background:#1a56db;color:#fff;padding:9px 14px;font-weight:700;font-size:.85rem;display:flex;align-items:center;justify-content:space-between}
+.sp-body{padding:14px}
+.sp-sec h3{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#4a5568;margin-bottom:7px;border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-top:12px}
+.sp-sec h3:first-child{margin-top:0}
+.stoggle{display:flex;align-items:center;gap:7px;padding:4px 9px;background:#f7fafc;border:1.5px solid #e2e8f0;border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:.78rem}
+.stoggle input{width:auto;accent-color:#1a56db}
+.sp-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap}
+.sp-row label{font-size:.78rem;color:#2d3748;min-width:200px;font-weight:500}
+.sp-row input[type=number]{max-width:70px;padding:5px 7px}
+.sp-save{background:#1a56db;color:#fff;border:none;padding:7px 20px;border-radius:7px;font-size:.82rem;font-weight:700;cursor:pointer;margin-top:8px}
+
+@media print{
+  header,.btn-row,.ri-acts,.btn,.btn-ghost,#input-section,.pt-banner-acts,.tab-bar,.pact-bar,.time-bar,.ri-guide-btn,.settings-panel,#toolbar{display:none!important}
+  #results{display:block!important}
+  .ri-guideline,.ri.ok,.ri.na,.ri.addressed,.sum-box.s-green,.sum-box.s-gray{display:none!important}
+  body{background:#fff}
+  .ri{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="pact-modal">
+  <div class="modal">
+    <h2>✏️ Manage PACT Teams</h2>
+    <p>Rename or remove teams. Click "+ Add Team" to create a new one.</p>
+    <div id="modal-teams"></div>
+    <div style="margin-top:10px">
+      <button class="btn-ghost" onclick="modalAddTeam()" style="font-size:.8rem">＋ Add Another Team</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="savePactNames()">Save</button>
+      <button class="btn-ghost" onclick="$('pact-modal').classList.remove('open')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <span style="font-size:1.35rem">🏥</span>
+  <div><h1>Patient Screening Reminder Tool</h1><p>Primary Care · PACT Nurse Safety Net</p></div>
+  <div class="hbadge">v3.2</div>
+</header>
+
+<div class="pact-bar" id="pact-bar">
+  <span class="pact-bar-label">PACT Team:</span>
+  <div id="pact-btns" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+  <div class="pact-bar-actions">
+    <button class="pact-edit-btn" onclick="openPactModal()">✏️ Manage Teams</button>
+    <button class="pact-edit-btn" onclick="quickAddPact()">＋ Add Team</button>
+  </div>
+</div>
+
+<div class="time-bar" id="time-bar"></div>
+<div class="tab-bar" id="tab-bar"></div>
+
+<div class="container">
+  <div class="settings-panel" id="settings-panel">
+    <div class="sp-header">⚙️ Customize Screenings &amp; Intervals
+      <button style="background:none;border:none;color:#fff;font-size:.95rem;cursor:pointer" onclick="toggleSettings()">✕</button>
+    </div>
+    <div class="sp-body sp-sec" id="sp-body"></div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-bottom:9px" id="toolbar">
+    <button class="btn-ghost" onclick="toggleSettings()" style="font-size:.73rem">⚙️ Customize Screenings</button>
+  </div>
+  <div id="input-section"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const today=new Date(); today.setHours(0,0,0,0);
+
+// ── COLOR PALETTE ────────────────────────────────────────────────────────────
+const PALETTE=[
+  {bg:'#ef4444',light:'#fef2f2',text:'#dc2626',border:'#fca5a5'},
+  {bg:'#16a34a',light:'#f0fdf4',text:'#16a34a',border:'#86efac'},
+  {bg:'#9333ea',light:'#faf5ff',text:'#9333ea',border:'#d8b4fe'},
+  {bg:'#ea580c',light:'#fff7ed',text:'#c2410c',border:'#fdba74'},
+  {bg:'#0d9488',light:'#f0fdfa',text:'#0d9488',border:'#5eead4'},
+  {bg:'#ca8a04',light:'#fefce8',text:'#a16207',border:'#fde047'},
+  {bg:'#db2777',light:'#fdf2f8',text:'#be185d',border:'#f9a8d4'},
+  {bg:'#4f46e5',light:'#eef2ff',text:'#4338ca',border:'#c7d2fe'},
+  {bg:'#0369a1',light:'#f0f9ff',text:'#0369a1',border:'#7dd3fc'},
+  {bg:'#65a30d',light:'#f7fee7',text:'#4d7c0f',border:'#bef264'},
+];
+function palette(i){ return PALETTE[i%PALETTE.length]; }
+
+// ── TIME SLOTS ───────────────────────────────────────────────────────────────
+const SLOTS=(()=>{
+  const s=[];
+  for(let h=8;h<16;h++){
+    s.push(`${h>12?h-12:h}:00 ${h>=12?'PM':'AM'}`);
+    s.push(`${h>12?h-12:h}:30 ${h>=12?'PM':'AM'}`);
+  }
+  return s;
+})();
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let pactNames=['PACT 1','PACT 2','PACT 3'];
+let activePact=0, activeSlot=0;
+
+function mkTab(n){ return {label:`Patient ${n}`,data:{},results:null,itemNotes:{},generated:false}; }
+function mkSlot(){ return {tabs:[mkTab(1)],activeIdx:0,viewingResults:false}; }
+let pactData=[
+  SLOTS.map(()=>mkSlot()),
+  SLOTS.map(()=>mkSlot()),
+  SLOTS.map(()=>mkSlot())
+];
+
+function cur(){ return pactData[activePact][activeSlot]; }
+
+// ── SETTINGS ─────────────────────────────────────────────────────────────────
+const SD=[
+  {k:'mammo',   lb:'Mammogram',                       on:true, iv:24,  ivl:'Interval (months)'},
+  {k:'pap',     lb:'Cervical Cancer Screening (Pap)', on:true, iv:null},
+  {k:'colon',   lb:'Colorectal Screening',            on:true, iv:10,  ivl:'Colonoscopy interval (years)'},
+  {k:'hcc',     lb:'HCC Surveillance (US ± AFP)',     on:true, iv:6,   ivl:'Interval (months)'},
+  {k:'ldct',    lb:'Low-Dose CT (Lung)',              on:true, iv:12,  ivl:'Interval (months)'},
+  {k:'aaa',     lb:'AAA Screening',                   on:true, iv:null},
+  {k:'eye',     lb:'Diabetic Eye Exam',               on:true, iv:12,  ivl:'Interval (months)'},
+  {k:'dexa',    lb:'Bone Density (DEXA)',             on:true, iv:null},
+  {k:'statin',  lb:'Statin Therapy Review',           on:true, iv:null},
+  {k:'uds',     lb:'Urine Drug Screen (UDS)',         on:true, iv:12,  ivl:'Interval (months)'},
+  {k:'pain',    lb:'Pain Contract / PDMP',            on:true, iv:null},
+  {k:'naloxEdu',lb:'Naloxone Education',              on:true, iv:null},
+  {k:'naloxRx', lb:'Naloxone Prescription',           on:true, iv:null},
+];
+const cfg={};
+SD.forEach(d=>{ cfg[d.k]={on:d.on,iv:d.iv}; });
+
+function toggleSettings(){
+  const p=$('settings-panel'); const open=p.classList.toggle('open');
+  if(!open) return;
+  let h='<div class="sp-sec"><h3>Show / Hide Items</h3>';
+  SD.forEach(d=>{ h+=`<label class="stoggle"><input type="checkbox" id="st-${d.k}" ${cfg[d.k].on?'checked':''} onchange="cfg['${d.k}'].on=this.checked"> ${d.lb}</label>`; });
+  h+='<h3>Adjust Intervals</h3>';
+  SD.filter(d=>d.iv!=null).forEach(d=>{ h+=`<div class="sp-row"><label>${d.lb} — ${d.ivl}</label><input type="number" id="si-${d.k}" value="${cfg[d.k].iv}" min="1" onchange="cfg['${d.k}'].iv=+this.value"/></div>`; });
+  h+=`<button class="sp-save" onclick="toggleSettings()">✅ Save &amp; Close</button></div>`;
+  $('sp-body').innerHTML=h;
+}
+
+// ── PACT MANAGEMENT ──────────────────────────────────────────────────────────
+function renderPactBtns(){
+  const container=$('pact-btns'); container.innerHTML='';
+  pactNames.forEach((name,i)=>{
+    const c=palette(i);
+    const btn=document.createElement('button');
+    btn.className='pact-btn'+(i===activePact?' active':'');
+    btn.textContent=name;
+    btn.style.cssText=i===activePact?`background:${c.bg};border-color:${c.bg};color:#fff`:'';
+    btn.onclick=()=>switchPact(i);
+    container.appendChild(btn);
+  });
+}
+
+function openPactModal(){
+  renderModalTeams();
+  $('pact-modal').classList.add('open');
+}
+
+function renderModalTeams(){
+  const container=$('modal-teams'); container.innerHTML='';
+  pactNames.forEach((name,i)=>{
+    const c=palette(i);
+    const row=document.createElement('div');
+    row.className='mf';
+    row.innerHTML=`
+      <span style="width:12px;height:12px;border-radius:50%;background:${c.bg};display:inline-block;flex-shrink:0"></span>
+      <label>Team ${i+1}</label>
+      <input type="text" id="mt-${i}" value="${name}"/>
+      ${pactNames.length>1?`<button class="remove-pact" onclick="modalRemoveTeam(${i})" title="Remove">✕</button>`:''}`;
+    container.appendChild(row);
+  });
+}
+
+function modalAddTeam(){
+  pactNames.push(`PACT ${pactNames.length+1}`);
+  pactData.push(SLOTS.map(()=>mkSlot()));
+  renderModalTeams();
+}
+
+function modalRemoveTeam(i){
+  if(pactNames.length<=1){ alert('Must have at least one team.'); return; }
+  pactNames.splice(i,1);
+  pactData.splice(i,1);
+  if(activePact>=pactNames.length) activePact=pactNames.length-1;
+  renderModalTeams();
+}
+
+function savePactNames(){
+  pactNames.forEach((_,i)=>{
+    const v=$(`mt-${i}`)?.value.trim();
+    if(v) pactNames[i]=v;
+  });
+  $('pact-modal').classList.remove('open');
+  renderPactBtns();
+}
+
+function quickAddPact(){
+  saveForm();
+  pactNames.push(`PACT ${pactNames.length+1}`);
+  pactData.push(SLOTS.map(()=>mkSlot()));
+  activePact=pactNames.length-1;
+  renderPactBtns();
+  renderTimeBar(); renderTabBar(); renderInput();
+}
+
+function switchPact(i){
+  saveForm();
+  activePact=i;
+  renderPactBtns();
+  renderTimeBar(); renderTabBar();
+  cur().viewingResults ? showResults() : renderInput();
+}
+
+// ── TIME BAR ─────────────────────────────────────────────────────────────────
+function renderTimeBar(){
+  const bar=$('time-bar'); bar.innerHTML='';
+  SLOTS.forEach((lb,i)=>{
+    const sl=pactData[activePact][i];
+    const filled=sl.tabs.some(t=>t.generated||(t.data&&t.data.fname));
+    const btn=document.createElement('button');
+    btn.className='tslot'+(i===activeSlot?' active':'')+(filled?' filled':'');
+    btn.textContent=lb;
+    btn.onclick=()=>switchSlot(i);
+    bar.appendChild(btn);
+  });
+}
+function switchSlot(i){ saveForm(); activeSlot=i; renderTimeBar(); renderTabBar(); cur().viewingResults?showResults():renderInput(); }
+
+// ── TAB BAR ──────────────────────────────────────────────────────────────────
+function renderTabBar(){
+  const bar=$('tab-bar'); bar.innerHTML='';
+  const cp=cur(), c=palette(activePact);
+  bar.style.background=cp.tabs.length?c.light:'#f7fafc';
+  cp.tabs.forEach((t,i)=>{
+    const el=document.createElement('div');
+    el.className='tab'+(i===cp.activeIdx?' active':'');
+    if(i===cp.activeIdx) el.style.cssText=`color:${c.text};border-color:${c.border}`;
+    el.innerHTML=`<span style="max-width:120px;overflow:hidden;text-overflow:ellipsis" title="${t.label}">${t.label}</span><button class="close-tab">✕</button>`;
+    el.querySelector('.close-tab').onclick=e=>{ e.stopPropagation(); closeTab(i); };
+    el.onclick=()=>switchTab(i);
+    bar.appendChild(el);
+  });
+  const add=document.createElement('button');
+  add.className='tab-add'; add.textContent='＋'; add.onclick=addTab;
+  bar.appendChild(add);
+}
+function switchTab(i){ saveForm(); cur().activeIdx=i; cur().viewingResults=cur().tabs[i].generated; renderTabBar(); cur().viewingResults?showResults():renderInput(); }
+function addTab(){ saveForm(); const cp=cur(); cp.tabs.push(mkTab(cp.tabs.length+1)); cp.activeIdx=cp.tabs.length-1; cp.viewingResults=false; renderTabBar(); renderInput(); }
+function closeTab(i){ const cp=cur(); if(cp.tabs.length===1){clearTab();return;} cp.tabs.splice(i,1); if(cp.activeIdx>=cp.tabs.length)cp.activeIdx=cp.tabs.length-1; cp.viewingResults=cp.tabs[cp.activeIdx].generated; renderTabBar(); cp.viewingResults?showResults():renderInput(); }
+function clearTab(){ const cp=cur(); cp.tabs[cp.activeIdx]=mkTab(cp.activeIdx+1); cp.viewingResults=false; renderTabBar(); renderInput(); }
+
+// ── FORM STATE ────────────────────────────────────────────────────────────────
+function saveForm(){
+  if(cur().viewingResults) return;
+  const d={};
+  document.querySelectorAll('#input-section input,#input-section select,#input-section textarea').forEach(el=>{
+    if(!el.id) return;
+    d[el.id]=el.type==='checkbox'?el.checked:el.value;
+  });
+  cur().tabs[cur().activeIdx].data=d;
+}
+function restoreForm(){
+  const d=cur().tabs[cur().activeIdx].data||{};
+  document.querySelectorAll('#input-section input,#input-section select,#input-section textarea').forEach(el=>{
+    if(!el.id||!(el.id in d)) return;
+    if(el.type==='checkbox') el.checked=!!d[el.id]; else el.value=d[el.id]||'';
+  });
+  if(!d.vdate){ const v=$('vdate'); if(v) v.valueAsDate=today; }
+  // hook up live calc listeners
+  ['smoke-ppd','smoke-years','smoke-quit-year'].forEach(id=>{
+    const el=$(id); if(el) el.addEventListener('input',updateSmokingCalc);
+  });
+  togSmokingFields();
+}
+
+// ── RENDER INPUT ──────────────────────────────────────────────────────────────
+function renderInput(){
+  $('results').style.display='none';
+  $('input-section').style.display='block';
+  $('input-section').innerHTML=`
+  <div class="nurse-notes-box">
+    <span class="nnl">📝 Nurse Notes to Provider</span>
+    <textarea id="nurse-notes-top" placeholder="Enter clinical observations, vitals concerns, or anything the provider should know before the visit…"></textarea>
+  </div>
+  <div class="card">
+    <div class="card-header" onclick="togCard('c-pt')">👤 Patient Information <span class="tog" id="tog-c-pt">▲</span></div>
+    <div class="card-body" id="c-pt">
+      <div class="form-grid three">
+        <div><label class="fl">First Name</label><input id="fname" type="text" placeholder="Maria"/></div>
+        <div><label class="fl">Last Name</label><input id="lname" type="text" placeholder="Gonzalez"/></div>
+        <div><label class="fl">Date of Birth</label><input id="dob" type="date"/></div>
+        <div><label class="fl">Biological Sex</label>
+          <select id="sex"><option value="">-- Select --</option><option value="female">Female</option><option value="male">Male</option></select></div>
+        <div><label class="fl">Visit Date</label><input id="vdate" type="date"/></div>
+        <div><label class="fl">Visit Time</label><input id="vtime" type="text" value="${SLOTS[activeSlot]}" readonly style="background:#f7fafc;color:#4a5568"/></div>
+        <div><label class="fl">Visit Reason</label><input id="vreason" type="text" placeholder="e.g. Annual wellness"/></div>
+        <div>
+          <label class="fl">CAN Score <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#718096">(Care Assessment Need)</span></label>
+          <input id="can-score" type="number" min="0" max="99" placeholder="0–99"/>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header" onclick="togCard('c-cond')">🩺 Conditions / Risk Factors <span class="tog" id="tog-c-cond">▲</span></div>
+    <div class="card-body" id="c-cond">
+      <div class="cb-group">
+        <label><input type="checkbox" id="c-smoking" onchange="togSmokingFields()"> Current/Former Smoker</label>
+        <label><input type="checkbox" id="c-hep_b"> Hepatitis B</label>
+        <label><input type="checkbox" id="c-hep_c"> Hepatitis C</label>
+        <label><input type="checkbox" id="c-cirrhosis"> Cirrhosis</label>
+        <label><input type="checkbox" id="c-nafld"> NAFLD / MASLD</label>
+        <label><input type="checkbox" id="c-dm"> Diabetes</label>
+        <label><input type="checkbox" id="c-htn"> Hypertension</label>
+        <label><input type="checkbox" id="c-hyperlipidemia"> Hyperlipidemia</label>
+        <label><input type="checkbox" id="c-cvd"> CVD / Heart Disease</label>
+        <label><input type="checkbox" id="c-osteo"> Osteoporosis Risk Factor</label>
+        <label><input type="checkbox" id="c-cs"> On Controlled Substance</label>
+      </div>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <label class="fl" style="margin:0;white-space:nowrap">Other:</label>
+        <input id="c-other" type="text" placeholder="e.g. CKD, COPD, hypothyroidism…" style="flex:1;min-width:200px"/>
+      </div>
+    </div>
+  </div>
+  <div class="card" id="smoking-card" style="display:none">
+    <div class="card-header" onclick="togCard('c-smoke')">🚬 Smoking History <span class="tog" id="tog-c-smoke">▲</span></div>
+    <div class="card-body" id="c-smoke">
+      <div class="form-grid three">
+        <div><label class="fl">Smoking Status</label>
+          <select id="smoke-status" onchange="togSmokingFields()">
+            <option value="">-- Select --</option>
+            <option value="current">Current smoker</option>
+            <option value="former">Former smoker (quit)</option>
+          </select>
+        </div>
+        <div><label class="fl">Packs per Day</label><input id="smoke-ppd" type="number" min="0.1" max="10" step="0.1" placeholder="e.g. 1.5"/></div>
+        <div><label class="fl">Years Smoked</label><input id="smoke-years" type="number" min="0" max="80" placeholder="e.g. 25"/></div>
+        <div id="smoke-quit-field" style="display:none"><label class="fl">Year Quit</label><input id="smoke-quit-year" type="number" min="1940" max="2025" placeholder="e.g. 2015"/></div>
+      </div>
+      <div id="smoke-calc" style="margin-top:8px;font-size:.78rem;color:#4a5568;background:#f7fafc;border:1.5px solid #e2e8f0;border-radius:7px;padding:8px 11px;display:none"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header" onclick="togCard('c-screen')">📋 Last Completed Screenings &amp; Medications <span class="tog" id="tog-c-screen">▲</span></div>
+    <div class="card-body" id="c-screen">
+      <div class="form-grid">
+        <div><label class="fl">Last Mammogram</label><input id="l-mammo" type="date"/></div>
+        <div><label class="fl">Last Pap / Cervical Screen</label><input id="l-pap" type="date"/></div>
+        <div><label class="fl">Last Colonoscopy</label><input id="l-colon" type="date"/></div>
+        <div><label class="fl">Last HCC Surveillance (US ± AFP)</label><input id="l-hcc" type="date"/></div>
+        <div><label class="fl">Last Low-Dose CT (Lung)</label><input id="l-ldct" type="date"/></div>
+        <div><label class="fl">Last AAA Ultrasound</label><input id="l-aaa" type="date"/></div>
+        <div><label class="fl">Last Diabetic Eye Exam</label><input id="l-eye" type="date"/></div>
+        <div><label class="fl">Last DEXA Scan</label><input id="l-dexa" type="date"/></div>
+        <div><label class="fl">Currently on Statin?</label>
+          <select id="statin"><option value="">-- Select --</option><option value="yes">Yes — on statin</option><option value="no_ind">No — likely indicated</option><option value="no_not">No — not indicated / declined</option></select></div>
+        <div><label class="fl">Last Urine Drug Screen (UDS)</label><input id="l-uds" type="date"/></div>
+        <div><label class="fl">Pain Contract / PDMP</label>
+          <select id="pain-contract"><option value="">-- Select --</option><option value="current">Current (within 12 months)</option><option value="expired">Expired / overdue</option><option value="none">None on file</option></select></div>
+        <div><label class="fl">Naloxone Education Given?</label>
+          <select id="naloxone-edu"><option value="">-- Select --</option><option value="yes">Yes — documented</option><option value="no">No — not documented</option></select></div>
+        <div><label class="fl">Naloxone Rx on File?</label>
+          <select id="naloxone-rx"><option value="">-- Select --</option><option value="yes">Yes — active Rx</option><option value="no">No — not prescribed</option></select></div>
+      </div>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn" onclick="generate()">⚡ Generate Reminders</button>
+    <button class="btn-ghost" onclick="clearTab()">↺ Clear</button>
+    <button class="btn-ghost" onclick="addTab()">＋ Add Patient</button>
+  </div>`;
+  restoreForm();
+}
+
+function togCard(id){ const el=$(id),tog=$('tog-'+id); const h=el.style.display==='none'; el.style.display=h?'':'none'; if(tog)tog.textContent=h?'▲':'▼'; }
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function pdv(v){ if(!v)return null; const d=new Date(v+'T00:00:00'); return isNaN(d)?null:d; }
+function ageNow(dob){ let a=today.getFullYear()-dob.getFullYear(); const m=today.getMonth()-dob.getMonth(); if(m<0||(m===0&&today.getDate()<dob.getDate()))a--; return a; }
+function moAgo(d){ return d?(today-d)/(1000*60*60*24*30.44):9999; }
+function yrAgo(d){ return moAgo(d)/12; }
+function fmtD(d){ return d?d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Not on file'; }
+function cond(d,k){ return !!d['c-'+k]; }
+
+const G={
+  mammo:`<strong>Guideline — Mammography</strong>USPSTF (2024): Biennial screening for women ages 40–74. ACS recommends annual starting at 40. High-risk patients (BRCA, strong family hx) may need earlier screening and/or breast MRI. Shared decision-making for ages 75+.`,
+  pap:`<strong>Guideline — Cervical Cancer Screening</strong>Ages 21–29: Pap every 3 years. Ages 30–65: Pap q3yr OR Pap+HPV co-test q5yr OR hrHPV alone q5yr. Discontinue at 65 with adequate prior screening. Post-hysterectomy (cervix removed): no further screening needed.`,
+  colon:`<strong>Guideline — Colorectal Screening</strong>USPSTF: Begin at 45 (Grade B), continue through 75. Options: Colonoscopy q10yr | Annual FIT/gFOBT | Cologuard q1–3yr | CT Colonography q5yr. Ages 76–85: individualized. High-risk (IBD, polyp hx, strong FH): earlier/more frequent per GI.`,
+  hcc:`<strong>Guideline — HCC Surveillance</strong>AASLD: Ultrasound ± AFP every 6 months for all patients with cirrhosis and high-risk HBV patients. Also recommended in NAFLD/MASLD-related cirrhosis. Goal: detect HCC at an early, potentially curative stage.`,
+  ldct:`<strong>Guideline — Lung Cancer Screening (LDCT)</strong>USPSTF (2021): Annual low-dose CT (LDCT) for adults aged 50–80 with a 20+ pack-year smoking history who currently smoke OR who have quit within the past 15 years. Screening should be discontinued once a person has not smoked for 15 years, develops a health problem that substantially limits life expectancy, or is no longer willing or able to have curative lung surgery. Pack-year calculation: packs smoked per day × years smoked (e.g., 1 pack/day × 20 years = 20 pack-years). A shared decision-making visit is required before ordering.`,
+  aaa:`<strong>Guideline — AAA Screening</strong>USPSTF: One-time abdominal ultrasound for men 65–75 who have ever smoked (≥100 cigarettes lifetime). Selective screening for women 65–75 with smoking hx and family hx of AAA. One-time screen only if negative.`,
+  eye:`<strong>Guideline — Diabetic Eye Exam</strong>ADA Standards of Care: Dilated fundus exam or retinal photography at diagnosis, then annually. If 1–2 prior normal exams with well-controlled DM, may extend to q1–2yr at provider discretion. Refer to ophthalmology or optometry.`,
+  dexa:`<strong>Guideline — Bone Density (DEXA)</strong>USPSTF: Screen all women ≥65. Women <65: screen if FRAX 10-yr risk ≥ that of a 65-yr-old white woman. NOF: consider for men ≥70 or men 50–69 with risk factors. Repeat q1–2yr if low bone mass; q3–5yr if normal.`,
+  statin:`<strong>Guideline — Statin Therapy</strong>USPSTF: Low-to-moderate statin for adults 40–75 with ≥1 CVD risk factor AND ≥10% 10-yr CVD risk (Pooled Cohort Equations). ACC/AHA: indicated in clinical ASCVD, LDL ≥190, DM ages 40–75, or 10-yr risk ≥7.5% with shared decision-making.`,
+  uds:`<strong>Guideline — Urine Drug Screen</strong>CDC (2022): UDS before initiating opioids and at least annually during ongoing therapy. Q3–6 months for higher-risk patients (hx of SUD, aberrant behavior, concurrent benzodiazepines). Confirms adherence and detects non-prescribed substances.`,
+  pain:`<strong>Guideline — Pain Contract / PDMP</strong>CDC (2022): Written patient-provider agreement recommended for all patients on chronic opioid therapy. PDMP query required before prescribing and at regular intervals (state laws vary — often every 90 days or each controlled substance visit).`,
+  nalox:`<strong>Guideline — Naloxone Co-prescribing</strong>CDC (2022): Co-prescribe naloxone when overdose risk is present: ≥50 MME/day, concurrent benzodiazepines, hx of SUD or overdose, or sleep apnea. Many states mandate co-prescribing above certain opioid thresholds. Educate patient AND household members.`
+};
+
+function togSmokingFields(){
+  const cb=$('c-smoking'), card=$('smoking-card');
+  if(!cb||!card) return;
+  const smoking=cb.checked;
+  card.style.display=smoking?'':'none';
+  const status=($('smoke-status')||{}).value||'';
+  const qf=$('smoke-quit-field');
+  if(qf) qf.style.display=status==='former'?'':'none';
+  updateSmokingCalc();
+}
+function updateSmokingCalc(){
+  const el=$('smoke-calc'); if(!el) return;
+  const ppd=parseFloat(($('smoke-ppd')||{}).value||0);
+  const yrs=parseFloat(($('smoke-years')||{}).value||0);
+  const status=($('smoke-status')||{}).value||'';
+  const quitYr=parseInt(($('smoke-quit-year')||{}).value||0);
+  if(!ppd||!yrs){ el.style.display='none'; return; }
+  const pkYr=Math.round(ppd*yrs*10)/10;
+  const yrsSinceQuit=status==='former'&&quitYr>0?new Date().getFullYear()-quitYr:0;
+  const eligible=pkYr>=20&&(status==='current'||(status==='former'&&yrsSinceQuit<=15));
+  let msg=`<strong>Pack-years: ${pkYr}</strong>`;
+  if(status==='former'&&quitYr>0) msg+=` · Quit ~${yrsSinceQuit} year${yrsSinceQuit!==1?'s':''} ago`;
+  msg+=` · LDCT eligible: <strong style="color:${eligible?'#276749':'#c53030'}">${eligible?'✓ Yes':'✗ No'}</strong>`;
+  if(!eligible){
+    if(pkYr<20) msg+=` <span style="color:#718096">(need ≥20 pack-years)</span>`;
+    else if(status==='former'&&yrsSinceQuit>15) msg+=` <span style="color:#718096">(quit >15 years ago)</span>`;
+    else if(!status) msg+=` <span style="color:#718096">(select smoking status)</span>`;
+  }
+  el.innerHTML=msg; el.style.display='block';
+}
+
+// ── GENERATE ──────────────────────────────────────────────────────────────────
+function generate(){
+  saveForm();
+  const cp=cur(), tab=cp.tabs[cp.activeIdx], d=tab.data;
+  const fname=(d.fname||'').trim(), lname=(d.lname||'').trim();
+  if(!fname||!lname){alert('Enter patient name.');return;}
+  if(!d.dob){alert('Enter date of birth.');return;}
+  if(!d.sex){alert('Select biological sex.');return;}
+  const dob=pdv(d.dob), age=ageNow(dob), sex=d.sex;
+  const vdate=d.vdate?pdv(d.vdate):today;
+  const nn=d['nurse-notes-top']||'';
+  const canScore=d['can-score']!==undefined&&d['can-score']!==''?parseInt(d['can-score']):null;
+  const ld=k=>pdv(d['l-'+k]);
+  const iv=k=>cfg[k].iv;
+  const on=k=>cfg[k].on;
+
+  const items=[];
+  const push=(cat,name,status,detail,gk)=>items.push({cat,name,status,detail,gk});
+
+  // CAN SCORE
+  if(canScore!==null){
+    if(canScore>=95){
+      push('CAN','CAN Score — LST Note Required','overdue',`CAN Score: <strong>${canScore}</strong> — Score ≥95 indicates high risk of hospitalization or death in the next 90 days. <strong>Provider must enter a Life-Sustaining Treatment (LST) note.</strong> Verify goals-of-care documentation is current in the EHR.`,null);
+    } else {
+      push('CAN','CAN Score','ok',`CAN Score: ${canScore} — Below 95 threshold. No LST note flag at this time.`,null);
+    }
+  }
+
+  if(on('mammo')){
+    if(sex==='female'&&age>=40&&age<=74){
+      const last=ld('mammo'),mo=moAgo(last),i=iv('mammo');
+      push('Preventive','Mammogram',!last?'overdue':mo>i?'overdue':mo>i*.75?'due':'ok',`Last: ${fmtD(last)} · Recommended every ${i} months for women ages 40–74`,'mammo');
+    } else push('Preventive','Mammogram','na',sex==='male'?'Not applicable — male patient.':`Age ${age} outside routine screening window (40–74).`,'mammo');
+  }
+  if(on('pap')){
+    if(sex==='female'&&age>=21&&age<=65){
+      const last=ld('pap'),mo=moAgo(last),intv=age>=30?60:36;
+      push('Preventive','Cervical Cancer Screening (Pap / HPV co-test)',!last?'overdue':mo>intv?'overdue':mo>intv-6?'due':'ok',`Last: ${fmtD(last)} · ${age>=30?'Pap q3yr OR co-test q5yr (ages 30–65)':'Pap every 3 years (ages 21–29)'}`,'pap');
+    } else push('Preventive','Cervical Cancer Screening','na',sex==='male'?'Not applicable — male patient.':`Age ${age} — screening ends at 65 with adequate prior history.`,'pap');
+  }
+  if(on('colon')){
+    if(age>=45&&age<=75){
+      const last=ld('colon'),yr=yrAgo(last),i=iv('colon');
+      push('Preventive','Colorectal Screening (Colonoscopy)',!last?'overdue':yr>i?'overdue':yr>i-.5?'due':'ok',`Last colonoscopy: ${fmtD(last)} · Colonoscopy q${i}yr | Annual FIT | Cologuard q3yr — ages 45–75`,'colon');
+    } else push('Preventive','Colorectal Screening','na',`Age ${age} outside routine screening window (45–75).`,'colon');
+  }
+  if(on('hcc')){
+    const hccR=cond(d,'cirrhosis')||cond(d,'hep_b')||cond(d,'hep_c')||cond(d,'nafld');
+    if(hccR){
+      const last=ld('hcc'),mo=moAgo(last),i=iv('hcc');
+      push('Preventive','HCC Surveillance (Liver Ultrasound ± AFP)',!last?'overdue':mo>i?'overdue':mo>i-1?'due':'ok',`Last: ${fmtD(last)} · Every ${i} months for cirrhosis, Hep B/C, or NAFLD/MASLD`,'hcc');
+    } else push('Preventive','HCC Surveillance','na','No documented HCC risk factors. Not currently indicated.','hcc');
+  }
+  if(on('ldct')){
+    const smokeStatus=d['smoke-status']||'';
+    const ppd=parseFloat(d['smoke-ppd']||0);
+    const smokeYrs=parseFloat(d['smoke-years']||0);
+    const quitYr=parseInt(d['smoke-quit-year']||0);
+    const pkYr=ppd&&smokeYrs?Math.round(ppd*smokeYrs*10)/10:0;
+    const yrsSinceQuit=smokeStatus==='former'&&quitYr>0?new Date().getFullYear()-quitYr:0;
+    const ldctEligible=age>=50&&age<=80&&pkYr>=20&&(smokeStatus==='current'||(smokeStatus==='former'&&yrsSinceQuit<=15));
+    if(ldctEligible){
+      const last=ld('ldct'),mo=moAgo(last),i=iv('ldct');
+      const detailParts=[`Last: ${fmtD(last)}`,`Pack-years: ${pkYr}`,smokeStatus==='former'?`Quit ~${yrsSinceQuit} yr ago`:'Current smoker',`Annual LDCT for adults 50–80 with ≥20 pack-year history who smoke or quit within 15 years`];
+      push('Preventive','Low-Dose CT (Lung Cancer Screening)',!last?'overdue':mo>i?'overdue':mo>i-1?'due':'ok',detailParts.join(' · '),'ldct');
+    } else {
+      let naReason='';
+      if(!cond(d,'smoking')) naReason='No smoking history documented.';
+      else if(!smokeStatus) naReason='Smoking checked but status not selected — enter details above.';
+      else if(pkYr>0&&pkYr<20) naReason=`Pack-year history (${pkYr} pk-yr) below 20 pack-year threshold.`;
+      else if(smokeStatus==='former'&&yrsSinceQuit>15) naReason=`Quit ${yrsSinceQuit} years ago — screening no longer indicated (>15 yr cessation).`;
+      else if(age<50||age>80) naReason=`Age ${age} outside LDCT window (50–80).${pkYr>=20?' Smoking history qualifies if age met.':''}`;
+      else naReason='Does not meet USPSTF criteria (age 50–80, ≥20 pack-years, current or quit within 15 years).';
+      push('Preventive','Low-Dose CT (Lung Screening)','na',naReason,'ldct');
+    }
+  }
+  if(on('aaa')){
+    const everSmoked=cond(d,'smoking')&&(d['smoke-status']==='current'||d['smoke-status']==='former');
+    if(sex==='male'&&age>=65&&age<=75&&everSmoked){
+      const last=ld('aaa');
+      push('Preventive','AAA Screening (Abdominal Ultrasound)',!last?'due':'ok',`Last: ${fmtD(last)} · One-time ultrasound for men 65–75 with smoking history`,'aaa');
+    } else push('Preventive','AAA Screening','na',sex==='female'?'Selective for women 65–75 with smoking hx + family hx — confirm with provider.':(age<65||age>75)?`Age ${age} outside screening window (65–75 for men with smoking history).`:'No qualifying smoking history documented.','aaa');
+  }
+  if(on('eye')){
+    if(cond(d,'dm')){
+      const last=ld('eye'),mo=moAgo(last),i=iv('eye');
+      push('Preventive','Diabetic Eye Exam (Dilated / Retinal)',!last?'overdue':mo>i?'overdue':mo>i-2?'due':'ok',`Last: ${fmtD(last)} · Annual dilated fundus exam or retinal photography for all diabetic patients`,'eye');
+    } else push('Preventive','Diabetic Eye Exam','na','No diabetes documented. Not currently indicated.','eye');
+  }
+  if(on('dexa')){
+    const ind=(sex==='female'&&age>=65)||(sex==='female'&&age>=50&&cond(d,'osteo'))||(sex==='male'&&age>=70)||(sex==='male'&&age>=50&&cond(d,'osteo'));
+    if(ind){
+      const last=ld('dexa'),yr=yrAgo(last);
+      push('Preventive','Bone Density Scan (DEXA)',!last?'due':yr>5?'due':'ok',`Last: ${fmtD(last)} · ${sex==='female'&&age>=65?'Recommended for all women ≥65 (USPSTF)':sex==='male'&&age>=70?'Consider for men ≥70 (NOF)':'Indicated due to documented osteoporosis risk factors'}`,'dexa');
+    } else push('Preventive','Bone Density Scan (DEXA)','na','No current indication based on age/sex/risk factors.','dexa');
+  }
+  if(on('statin')){
+    const sv=d.statin||'', ind=cond(d,'cvd')||cond(d,'dm')||cond(d,'hyperlipidemia')||cond(d,'htn')||(age>=40&&age<=75);
+    if(sv==='yes') push('Preventive','Statin Therapy','ok','Currently on statin. Verify adherence and most recent lipid panel.','statin');
+    else if(sv==='no_ind'||(sv===''&&ind)) push('Preventive','Statin Therapy','due','Patient appears statin-eligible but no active statin documented. Flag for provider.','statin');
+    else if(sv==='no_not') push('Preventive','Statin Therapy','na','Not indicated or patient declined — documented.','statin');
+    else push('Preventive','Statin Therapy','na','Status not entered. Verify with chart.','statin');
+  }
+  if(cond(d,'cs')){
+    if(on('uds')){
+      const last=ld('uds'),mo=moAgo(last),i=iv('uds');
+      push('Controlled Substance','Urine Drug Screen (UDS)',!last?'overdue':mo>i?'overdue':mo>i*.5?'due':'ok',`Last UDS: ${fmtD(last)} · At minimum every ${i} months; q3–6 months for higher-risk patients`,'uds');
+    }
+    if(on('pain')){
+      const pc=d['pain-contract']||'';
+      push('Controlled Substance','Pain Contract / PDMP Review',pc==='current'?'ok':pc==='expired'?'overdue':pc==='none'?'overdue':'due',
+        pc==='current'?'Pain agreement current. PDMP query should be documented at each controlled substance visit.':pc==='expired'?'Pain agreement expired — renewal required before next refill.':pc==='none'?'No pain agreement on file. Required for chronic controlled substance prescribing.':'Status not selected — verify in chart.','pain');
+    }
+    if(on('naloxEdu')){
+      const ne=d['naloxone-edu']||'';
+      push('Controlled Substance','Naloxone Education',ne==='yes'?'ok':'overdue',ne==='yes'?'Naloxone education documented.':'Not documented — counsel patient today.','nalox');
+    }
+    if(on('naloxRx')){
+      const nr=d['naloxone-rx']||'';
+      push('Controlled Substance','Naloxone Prescription',nr==='yes'?'ok':'overdue',nr==='yes'?'Active naloxone Rx on file.':'No naloxone Rx — co-prescribing strongly recommended (required in many states).','nalox');
+    }
+  }
+
+  let over=0,due=0,ok=0,na=0;
+  items.forEach(r=>{ if(r.status==='overdue')over++; else if(r.status==='due')due++; else if(r.status==='ok')ok++; else na++; });
+
+  const tM={overdue:'tag-overdue',due:'tag-due',ok:'tag-ok',na:'tag-na'};
+  const tL={overdue:'OVERDUE',due:'ACTION NEEDED',ok:'UP TO DATE',na:'N/A'};
+  const iM={overdue:'🔴',due:'🟡',ok:'🟢',na:'⚪'};
+  const cats=['CAN','Preventive','Controlled Substance'];
+  const catL={'CAN':'⚠️ CAN Score / Goals of Care','Preventive':'🔬 Preventive Screenings','Controlled Substance':'🔒 Controlled Substance Monitoring'};
+
+  let rh='';
+  cats.forEach(cat=>{
+    const grp=items.map((r,i)=>({r,i})).filter(({r})=>r.cat===cat);
+    if(!grp.length) return;
+    rh+=`<div class="sec-label">${catL[cat]}</div>`;
+    grp.forEach(({r,i})=>{
+      const sn=tab.itemNotes[i]||'';
+      rh+=`<div class="ri ${r.status}" id="ri-${i}">
+        <div class="ri-main">
+          <div class="ri-icon">${iM[r.status]}</div>
+          <div class="ri-body">
+            <div class="ri-top">
+              <span class="ri-name">${r.name}</span>
+              <span class="tag ${tM[r.status]}">${tL[r.status]}</span>
+              ${r.gk?`<button class="ri-guide-btn" onclick="togG(${i})">📖 Guideline</button>`:''}
+            </div>
+            <div class="ri-detail">${r.detail}</div>
+            <div class="ri-acts" id="acts-${i}">
+              <button class="ra done" onclick="act(${i},'done')">✓ Addressed</button>
+              <button class="ra order" onclick="act(${i},'order')">📋 Order / Refer</button>
+              <button class="ra skip" onclick="act(${i},'skip')">— Patient Declined</button>
+            </div>
+          </div>
+        </div>
+        ${r.gk?`<div class="ri-guideline" id="guide-${i}">${G[r.gk]||''}</div>`:''}
+        <div class="ri-note-row" id="note-${i}"><textarea placeholder="Note for provider…" oninput="saveNote(${i},this.value)">${sn}</textarea></div>
+      </div>`;
+    });
+  });
+
+  const c=palette(activePact);
+  const condList=[
+    cond(d,'smoking')?'Smoker':'', cond(d,'hep_b')?'Hep B':'', cond(d,'hep_c')?'Hep C':'',
+    cond(d,'cirrhosis')?'Cirrhosis':'', cond(d,'nafld')?'NAFLD':'', cond(d,'dm')?'Diabetes':'',
+    cond(d,'htn')?'HTN':'', cond(d,'hyperlipidemia')?'Hyperlipidemia':'', cond(d,'cvd')?'CVD':'',
+    cond(d,'osteo')?'Osteoporosis Risk':'', cond(d,'cs')?'Controlled Substance':''
+  ].filter(Boolean).join(', ');
+
+  const html=`
+    <div class="pt-banner" style="background:linear-gradient(135deg,${c.bg},${c.bg}cc)">
+      <div>
+        <div class="name">${fname} ${lname} <span style="font-size:.72rem;font-weight:500;opacity:.85;margin-left:6px">${pactNames[activePact]} · ${SLOTS[activeSlot]}</span></div>
+        <div class="meta">DOB: ${dob.toLocaleDateString()} · Age: ${age} · Sex: ${sex==='female'?'Female':'Male'} · ${vdate.toLocaleDateString()}${d.vreason?' · '+d.vreason:''}${canScore!==null?' · CAN: '+canScore:''}</div>
+        ${condList?`<div class="meta" style="margin-top:3px">Conditions: ${condList}${d['c-other']?' · Other: '+d['c-other']:''}</div>`:''}
+      </div>
+      <div class="pt-banner-acts">
+        <button onclick="window.print()">🖨 Print</button>
+        <button onclick="editPt()">✏️ Edit</button>
+        <button onclick="addTab()">＋ Add Patient</button>
+      </div>
+    </div>
+    ${nn?`<div class="result-nurse-notes"><div class="lbl">📝 Nurse Notes to Provider</div><div class="content">${nn}</div></div>`:''}
+    <div class="info-note">⚠️ <strong>Clinical reminder:</strong> Safety net tool only. Always verify against the EHR and defer to provider judgment. Based on USPSTF, AASLD, ADA, NOF, and CDC guidelines.</div>
+    <div class="sum-row">
+      <div class="sum-box s-red"><div class="n">${over}</div><div class="l">Overdue</div></div>
+      <div class="sum-box s-orange"><div class="n">${due}</div><div class="l">Action Needed</div></div>
+      <div class="sum-box s-green"><div class="n">${ok}</div><div class="l">Up to Date</div></div>
+      <div class="sum-box s-gray"><div class="n">${na}</div><div class="l">N/A</div></div>
+    </div>${rh}`;
+
+  tab.results=html; tab.generated=true; cp.viewingResults=true;
+  showResults(); renderTimeBar();
+}
+
+function showResults(){
+  $('input-section').style.display='none';
+  const r=$('results'); r.style.display='block';
+  const tab=cur().tabs[cur().activeIdx];
+  r.innerHTML=tab.results||'';
+  Object.entries(tab.itemNotes).forEach(([i,txt])=>{
+    const n=$(`note-${i}`); if(n){n.style.display='block'; const ta=n.querySelector('textarea'); if(ta)ta.value=txt;}
+  });
+}
+
+function togG(i){ const g=$(`guide-${i}`); if(g)g.style.display=g.style.display==='block'?'none':'block'; }
+function act(i,type){
+  const acts=$(`acts-${i}`),note=$(`note-${i}`);
+  const lbl={done:'✓ Addressed',order:'📋 Order placed',skip:'— Declined'};
+  const nm=document.querySelector(`#ri-${i} .ri-name`);
+  if(nm) nm.innerHTML+=` <span style="font-size:.7rem;font-weight:600;opacity:.8">${lbl[type]}</span>`;
+  if(acts)acts.style.display='none';
+  if(note)note.style.display='block';
+  const ri=$(`ri-${i}`);
+  if(ri)ri.classList.add('addressed');
+}
+function saveNote(i,v){ cur().tabs[cur().activeIdx].itemNotes[i]=v; }
+function editPt(){ cur().viewingResults=false; $('results').style.display='none'; renderInput(); }
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+renderPactBtns();
+renderTimeBar();
+renderTabBar();
+renderInput();
+</script>
+</body>
+</html>
